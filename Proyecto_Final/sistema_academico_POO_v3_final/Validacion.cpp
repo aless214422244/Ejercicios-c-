@@ -1,4 +1,5 @@
 #include "Validacion.h"
+#include "definiciones.h"
 #include <iostream>
 #include <limits>
 #include <cctype>
@@ -65,4 +66,39 @@ string Validacion::leerTexto(const string& prompt,
         if (validar(texto)) return texto;
         cout << "  [X] " << msgError << "\n\n";
     }
+}
+
+// ============================================================
+//   METODOS QUE LANZAN EXCEPCIONES (throw)
+//
+//   Concepto: en lugar de retornar true/false, estos metodos
+//   lanzan (throw) una excepcion personalizada si la validacion
+//   falla. El llamador debe envolverlos en try-catch.
+//
+//   Buena practica: separar la validacion formal (que lanza
+//   excepciones) de la lectura interactiva (que reintenta).
+// ============================================================
+
+void Validacion::validarCodigo(const string& codigo) {
+    // throw CodigoInvalidoException si el formato es incorrecto
+    if ((int)codigo.length() != LONGITUD_CODIGO || !esSoloDigitos(codigo))
+        throw CodigoInvalidoException(codigo);
+}
+
+void Validacion::validarNombre(const string& nombre) {
+    // throw NombreInvalidoException si contiene caracteres invalidos
+    if (!esNombreValido(nombre))
+        throw NombreInvalidoException(nombre);
+}
+
+void Validacion::validarNota(float valor) {
+    // throw NotaFueraDeRangoException si esta fuera de [0, 20]
+    if (valor < MIN_NOTA || valor > MAX_NOTA)
+        throw NotaFueraDeRangoException(valor);
+}
+
+void Validacion::validarGrado(int grado) {
+    // throw GradoInvalidoException si no esta en [1, 5]
+    if (grado < MIN_GRADO || grado > MAX_GRADO)
+        throw GradoInvalidoException(grado);
 }

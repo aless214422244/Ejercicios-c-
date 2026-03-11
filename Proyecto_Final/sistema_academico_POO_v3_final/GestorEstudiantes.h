@@ -1,22 +1,24 @@
-#ifndef GESTOR_ESTUDIANTES_H
-#define GESTOR_ESTUDIANTES_H
+#ifndef GESTORESTUDIANTES_H
+#define GESTORESTUDIANTES_H
 
 #include "SistemaAcademico.h"
 #include "Historial.h"
 
 // ============================================================
 //   CLASE: GestorEstudiantes
-//   Coordina las operaciones CRUD sobre el sistema.
-//   Concepto POO: Relacion entre clases (USA-UN SistemaAcademico),
-//                 Encapsulamiento, Abstraccion
+//   Maneja las operaciones CRUD sobre estudiantes.
+//
+//   Conceptos POO (nuevos):
+//     - Uso de try-catch para capturar excepciones personalizadas
+//     - Manejo diferenciado con multiples catch
+//     - Flujo seguro: operaciones criticas protegidas
 // ============================================================
 class GestorEstudiantes {
 private:
-    SistemaAcademico& sistema;   // referencia: USA-UN SistemaAcademico
-    Historial&        historial; // referencia: USA-UN Historial
+    SistemaAcademico& sistema;
+    Historial&        historial;
 
 public:
-    // Constructor con referencias
     GestorEstudiantes(SistemaAcademico& sis, Historial& hist);
 
     void registrar();

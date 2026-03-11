@@ -2,6 +2,7 @@
 #include "Interfaz.h"
 #include "Validacion.h"
 #include "Utilidades.h"
+#include "Excepciones.h"
 #include "definiciones.h"
 #include <iostream>
 #include <sstream>
@@ -27,6 +28,14 @@ void GestorEstudiantes::registrar() {
     cout << "  [*] Codigo sugerido al azar: "
          << Utilidades::generarCodigoAleatorio() << "\n\n";
 
+    // --------------------------------------------------------
+    //   MANEJO DE EXCEPCIONES: try-catch con multiples catch
+    //   Concepto: cada tipo de excepcion se captura por separado,
+    //   permitiendo un mensaje de error especifico por caso.
+    //   El bloque catch(ExcepcionSistema&) captura cualquier
+    //   excepcion del sistema como red de seguridad.
+    // --------------------------------------------------------
+
     // --- Codigo ---
     string codigo;
     while (true) {
@@ -34,30 +43,52 @@ void GestorEstudiantes::registrar() {
         cin >> codigo;
         cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
-        if ((int)codigo.length() != LONGITUD_CODIGO) {
-            cout << "  [X] El codigo debe tener " << LONGITUD_CODIGO << " digitos.\n\n";
-            continue;
+        try {
+            // Lanza CodigoInvalidoException si formato incorrecto
+            Validacion::validarCodigo(codigo);
+
+            // Lanza CodigoDuplicadoException si ya existe
+            if (sistema.codigoExiste(codigo))
+                throw CodigoDuplicadoException(codigo);
+
+            break;  // Sin excepcion: codigo valido
+
+        } catch (const CodigoDuplicadoException& e) {
+            cout << "  [X] " << e.what() << "\n\n";
+        } catch (const CodigoInvalidoException& e) {
+            cout << "  [X] " << e.what() << "\n\n";
+        } catch (const ExcepcionSistema& e) {
+            // catch general para cualquier excepcion del sistema
+            cout << "  [X] " << e.what() << "\n\n";
         }
-        if (!Validacion::esSoloDigitos(codigo)) {
-            cout << "  [X] Solo puede contener digitos.\n\n";
-            continue;
-        }
-        if (sistema.codigoExiste(codigo)) {
-            cout << "  [X] Ese codigo ya esta registrado.\n\n";
-            continue;
-        }
-        break;
     }
 
     // --- Nombre ---
-    string nombre = Validacion::leerTexto(
-        "  Nombre completo: ",
-        Validacion::esNombreValido,
-        "Solo letras y espacios."
-    );
+    string nombre;
+    while (true) {
+        cout << "  Nombre completo: ";
+        getline(cin, nombre);
+        try {
+            // Lanza NombreInvalidoException si nombre invalido
+            Validacion::validarNombre(nombre);
+            break;
+        } catch (const NombreInvalidoException& e) {
+            cout << "  [X] " << e.what() << "\n\n";
+        }
+    }
 
     // --- Grado ---
-    int grado = Validacion::leerEntero("  Grado (1-5): ", MIN_GRADO, MAX_GRADO);
+    int grado;
+    while (true) {
+        grado = Validacion::leerEntero("  Grado (1-5): ", MIN_GRADO, MAX_GRADO);
+        try {
+            // Lanza GradoInvalidoException si fuera de rango
+            Validacion::validarGrado(grado);
+            break;
+        } catch (const GradoInvalidoException& e) {
+            cout << "  [X] " << e.what() << "\n\n";
+        }
+    }
 
     // --- Curso ---
     Utilidades::mostrarMenuCursos();
@@ -105,9 +136,16 @@ void GestorEstudiantes::ingresarNotas() {
     cin >> codigo;
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
-    Estudiante* est = sistema.buscarPorCodigo(codigo);
-    if (est == nullptr) {
-        cout << "\n  [X] Estudiante no encontrado.\n";
+    // --------------------------------------------------------
+    //   MANEJO DE EXCEPCION: EstudianteNoEncontradoException
+    //   Concepto: el metodo lanza la excepcion, aqui se captura
+    //   con catch especifico y se muestra el mensaje de what()
+    // --------------------------------------------------------
+    Estudiante* est = nullptr;
+    try {
+        est = sistema.buscarPorCodigoSeguro(codigo);
+    } catch (const EstudianteNoEncontradoException& e) {
+        cout << "\n  [X] " << e.what() << "\n";
         return;
     }
 
@@ -117,13 +155,26 @@ void GestorEstudiantes::ingresarNotas() {
         "  Cuantas notas desea ingresar (1-4): ", 1, MAX_NOTAS
     );
 
-    // Limpiar notas anteriores y agregar las nuevas
+    // --------------------------------------------------------
+    //   MANEJO DE EXCEPCION en notas: NotaFueraDeRangoException
+    //   Concepto: try-catch dentro de un bucle — si la nota es
+    //   invalida, se captura la excepcion y se repite la entrada.
+    //   Buena practica: el flujo normal no se mezcla con errores.
+    // --------------------------------------------------------
     est->limpiarNotas();
     for (int j = 0; j < cantidad; j++) {
-        ostringstream prompt;
-        prompt << "  Nota Bimestre " << (j + 1) << " (0-20): ";
-        float val = Validacion::leerFloat(prompt.str(), MIN_NOTA, MAX_NOTA);
-        est->agregarNota(Nota(j + 1, val));
+        while (true) {
+            ostringstream prompt;
+            prompt << "  Nota Bimestre " << (j + 1) << " (0-20): ";
+            float val = Validacion::leerFloat(prompt.str(), MIN_NOTA, MAX_NOTA);
+            try {
+                Validacion::validarNota(val);
+                est->agregarNota(Nota(j + 1, val));
+                break;
+            } catch (const NotaFueraDeRangoException& e) {
+                cout << "  [X] " << e.what() << "\n\n";
+            }
+        }
     }
 
     float prom = est->calcularPromedio();
@@ -153,9 +204,11 @@ void GestorEstudiantes::editar() {
     cin >> codigo;
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
-    Estudiante* est = sistema.buscarPorCodigo(codigo);
-    if (est == nullptr) {
-        cout << "\n  [X] Estudiante no encontrado.\n";
+    Estudiante* est = nullptr;
+    try {
+        est = sistema.buscarPorCodigoSeguro(codigo);
+    } catch (const EstudianteNoEncontradoException& e) {
+        cout << "\n  [X] " << e.what() << "\n";
         return;
     }
 
@@ -169,19 +222,31 @@ void GestorEstudiantes::editar() {
 
     switch (op) {
         case 1: {
-            string nn = Validacion::leerTexto(
-                "  Nuevo nombre: ", Validacion::esNombreValido,
-                "Solo letras y espacios."
-            );
-            est->setNombre(nn);
-            cout << "\n  [OK] Nombre actualizado.\n";
+            // try-catch para validar nuevo nombre
+            string nn;
+            while (true) {
+                cout << "  Nuevo nombre: ";
+                getline(cin, nn);
+                try {
+                    Validacion::validarNombre(nn);
+                    est->setNombre(nn);
+                    cout << "\n  [OK] Nombre actualizado.\n";
+                    break;
+                } catch (const NombreInvalidoException& e) {
+                    cout << "  [X] " << e.what() << "\n\n";
+                }
+            }
             break;
         }
         case 2: {
-            est->setGrado(Validacion::leerEntero(
-                "  Nuevo grado (1-5): ", MIN_GRADO, MAX_GRADO
-            ));
-            cout << "\n  [OK] Grado actualizado.\n";
+            int ng = Validacion::leerEntero("  Nuevo grado (1-5): ", MIN_GRADO, MAX_GRADO);
+            try {
+                Validacion::validarGrado(ng);
+                est->setGrado(ng);
+                cout << "\n  [OK] Grado actualizado.\n";
+            } catch (const GradoInvalidoException& e) {
+                cout << "\n  [X] " << e.what() << "\n";
+            }
             break;
         }
         case 3: {
@@ -214,9 +279,11 @@ void GestorEstudiantes::eliminar() {
     cin >> codigo;
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
 
-    Estudiante* est = sistema.buscarPorCodigo(codigo);
-    if (est == nullptr) {
-        cout << "\n  [X] Estudiante no encontrado.\n";
+    Estudiante* est = nullptr;
+    try {
+        est = sistema.buscarPorCodigoSeguro(codigo);
+    } catch (const EstudianteNoEncontradoException& e) {
+        cout << "\n  [X] " << e.what() << "\n";
         return;
     }
 
@@ -253,7 +320,7 @@ void GestorEstudiantes::buscarPorNombre() const {
     string busq;
     getline(cin, busq);
 
-    // Devuelve vector<Estudiante*> — uso de clase relacionada
+    // Devuelve vector<Estudiante*> — uso del operador << sobrecargado
     vector<Estudiante*> resultados = sistema.buscarTodos(busq);
 
     cout << "\n";
@@ -270,12 +337,8 @@ void GestorEstudiantes::buscarPorNombre() const {
          << "  para: \"" << busq << "\"\n\n";
 
     for (int i = 0; i < (int)resultados.size(); i++) {
-        Estudiante* e = resultados[i];
-        cout << "  [" << (i+1) << "] "
-             << setw(8)  << left << e->getCodigo()
-             << " | " << setw(24) << left << e->getNombre()
-             << " | Grado " << e->getGrado()
-             << " | " << e->getCurso().getNombre() << "\n";
+        // Uso del operador << sobrecargado de Estudiante
+        cout << "  [" << (i+1) << "] " << *resultados[i] << "\n";
     }
 
     historial.agregar("[" + Utilidades::obtenerFechaHora() +

@@ -1,6 +1,7 @@
 #include "SistemaAcademico.h"
 #include "Interfaz.h"
 #include "Utilidades.h"
+#include "Excepciones.h"
 #include <iostream>
 #include <iomanip>
 #include <algorithm>
@@ -53,7 +54,7 @@ bool SistemaAcademico::codigoExiste(const string& codigo) const {
     return false;
 }
 
-// ---- Buscar por codigo ----
+// ---- Buscar por codigo (version clasica — retorna nullptr) ----
 Estudiante* SistemaAcademico::buscarPorCodigo(const string& codigo) const {
     for (int i = 0; i < (int)estudiantes.size(); i++) {
         if (estudiantes[i] != nullptr &&
@@ -62,6 +63,23 @@ Estudiante* SistemaAcademico::buscarPorCodigo(const string& codigo) const {
             return estudiantes[i];
     }
     return nullptr;
+}
+
+// ============================================================
+//   BUSQUEDA CON EXCEPCION: buscarPorCodigoSeguro
+//
+//   Concepto: en lugar de retornar nullptr cuando no se encuentra
+//   al estudiante, este metodo lanza (throw) una excepcion
+//   personalizada. El llamador DEBE usar try-catch.
+//
+//   Buena practica: evita verificar si el puntero es nullptr
+//   en cada llamada; la excepcion obliga al manejo del error.
+// ============================================================
+Estudiante* SistemaAcademico::buscarPorCodigoSeguro(const string& codigo) const {
+    Estudiante* encontrado = buscarPorCodigo(codigo);
+    if (encontrado == nullptr)
+        throw EstudianteNoEncontradoException(codigo);
+    return encontrado;
 }
 
 // ---- Buscar por nombre (primer coincidente) ----
@@ -239,9 +257,19 @@ void SistemaAcademico::mostrarEstadisticas() const {
         float prom = e->calcularPromedio();
         sumaTotal += prom;
         conNotas++;
-        if      (prom >= 14.0f) aprobados++;
-        else if (prom >= 11.0f) recup++;
-        else                    desap++;
+
+        // --------------------------------------------------------
+        //   ENUM CLASS en control de flujo (switch con enum class)
+        //   Concepto: uso de getEstadoAcademico() que retorna
+        //   EstadoAcademico::APROBADO / RECUPERACION / DESAPROBADO
+        //   El switch compara usando el ambito del enum class.
+        // --------------------------------------------------------
+        switch (e->getEstadoAcademico()) {
+            case EstadoAcademico::APROBADO:      aprobados++; break;
+            case EstadoAcademico::RECUPERACION:  recup++;     break;
+            case EstadoAcademico::DESAPROBADO:   desap++;     break;
+            case EstadoAcademico::SIN_NOTAS:                  break;
+        }
     }
 
     cout << "  Total estudiantes   : " << total    << "\n";
