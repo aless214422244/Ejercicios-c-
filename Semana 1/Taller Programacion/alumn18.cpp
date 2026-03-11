@@ -13,6 +13,7 @@ int main() {
     cin>>Lado3;
     Semiperimetro=(Lado1+Lado2+Lado3)/2;
     Area=sqrt(Semiperimetro*(Semiperimetro-Lado1)*(Semiperimetro-Lado2)*(Semiperimetro-Lado3));
-    cout<<"El area es: "<<Area;
+    cout<<"El area es: "<<Area<<endl;
+    cout<<"El semiperimetro es: "<<Semiperimetro;
     return 0;
 }
